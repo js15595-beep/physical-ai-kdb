@@ -1,0 +1,16 @@
+# Log
+
+## 2026-12-04
+* **SeedOntology** (sun): seeded the core ontology, 25 pages written
+* **SeedOntology** (sun): seeded the vla ontology, 36 pages written
+* **BindTable** (sun): bound https://kdb.aegean.ai/vla/classes/paper to table papers
+* **BindTable** (sun): bound https://kdb.aegean.ai/vla/classes/model to table models
+* **BindTable** (sun): bound https://kdb.aegean.ai/vla/classes/dataset to table datasets
+* **BindTable** (sun): bound https://kdb.aegean.ai/vla/classes/trained-on to table trained_on
+* **BindTable** (sun): bound https://kdb.aegean.ai/vla/classes/result to table results
+* **BindTable** (sun): bound https://kdb.aegean.ai/vla/classes/contested to table contested
+* **BindTable** (sun): bound https://kdb.aegean.ai/vla/classes/computation to table computations
+* **BindTable** (sun): bound https://kdb.aegean.ai/vla/classes/analysis to table analyses
+* **SeedOntology** (sun): seeded the datasets ontology, 8 pages written
+* **SeedOntology** (sun): seeded the vla-datasets ontology, 8 pages written
+* **SeedOntology** (sun): seeded the robotics ontology, 31 pages written
