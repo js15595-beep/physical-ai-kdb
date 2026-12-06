@@ -7,7 +7,7 @@ from kdb_tools.locate import find_quote
 def mid(w):
     return (w["x0"]+w["x1"])/2
 
-def partition(parents, leaves):
+def partition(parents, leaves, tolerance=6):
     # Require a unique contiguous partition with centered spanning labels.
     states={0:[()]}
     for p in parents:
@@ -15,7 +15,7 @@ def partition(parents, leaves):
         for start,paths in states.items():
             for end in range(start+1,len(leaves)+1):
                 center=(mid(leaves[start])+mid(leaves[end-1]))/2
-                if abs(center-mid(p)) <= 6:
+                if abs(center-mid(p)) <= tolerance:
                     dest=nxt.setdefault(end,[])
                     dest.extend(q+(p,)*(end-start) for q in paths[:2])
         states=nxt
@@ -38,13 +38,44 @@ def number(raw,metric,header,caption):
         if name in aliases and clean(header) in aliases and 0<=v<=1 and '%' not in raw+caption:
             return label,v
 
+def mixed_headers(top, lower, values):
+    """Map full-height headings and grouped leaves to physical columns."""
+    if not 1 < len(lower) < len(values):
+        return []
+    slots = {}
+    for word in lower:
+        hits = [i for i,v in enumerate(values) if abs(mid(word)-mid(v)) <= 6]
+        if len(hits) != 1 or hits[0] in slots:
+            return []
+        slots[hits[0]] = word
+    leaves = [slots.get(i,v) for i,v in enumerate(values)]
+    parents = partition(top, leaves, tolerance=9)
+    if not parents:
+        return []
+    result = []
+    for i,p in enumerate(parents):
+        span = sum(q is p for q in parents)
+        if (span > 1) != (i in slots):
+            return []
+        result.append([p,slots[i]] if i in slots else [p])
+    return result
+
+
 class Grouped:
     def __init__(self,page):
         self.page=page
 
     @cached_property
     def tables(self):
-        rows=lines(self.page)
+        rows=[]
+        for line in lines(self.page):
+            if (rows and len(rows[-1])==1 and len(line)>=2
+                    and rows[-1][0]['x1']<line[0]['x0']
+                    and abs(rows[-1][0]['bottom']-line[0]['bottom'])<4
+                    and all(re.fullmatch(r'\d+(?:\.\d+)?%?',w['text']) for w in line)):
+                rows[-1].extend(line)
+            else:
+                rows.append(line)
         tables={}
         for i,r in enumerate(rows):
             m=re.match(r'^table\s*(\d+|[ivxlcdm]+)(?=[:.\s])',' '.join(w['text'] for w in r),re.I)
@@ -67,7 +98,17 @@ class Grouped:
                 j-=1
             if not data or j<1:
                 continue
+            if j<1:
+                continue
             leaves=rows[j]
+            values=data[-1][1:]
+            if (len(values)>len(leaves)>1 and len(rows[j-1])>=3
+                    and norm(rows[j-1][0]['text']) in ('model','method','policy','approach')
+                    and leaves[0]['top']-rows[j-1][0]['bottom']<18):
+                heads=mixed_headers(rows[j-1][1:],leaves,values)
+                if heads and all(len(a)==len(values)+1 and all(abs(mid(v)-mid(b))<6 for v,b in zip(a[1:],values)) for a in data):
+                    tables[key]=([(a[0],h,v) for a in data for h,v in zip(heads,a[1:])],r)
+                    continue
             k=j-1
             if len(rows[k])==1 and rows[k][0]['x1']<leaves[0]['x0']:
                 k-=1

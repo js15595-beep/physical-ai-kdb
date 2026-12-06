@@ -226,8 +226,24 @@ def per_domain_trials(lines, table):
     return None
 
 
+def local_trial_count(count, quote, column):
+    """A paper-wide budget cannot establish a per-cell trial count."""
+    text = " ".join((quote or "").casefold().split())
+    if count <= 0 or re.search(r"\b(?:average|aggregate|overall|mean|total)\b", column, re.I):
+        return False
+    if re.search(r"\b(?:total|altogether|combined|across|demonstrations?|training examples?)\b", text):
+        return False
+    counts = re.findall(r"(?<![\d.,])(\d+)\s+(?:evaluation\s+)?(?:trials?|rollouts?|episodes?)\b", text)
+    return counts == [str(count)]
+
+
 def extract(agent: Agent[Chunk, ChunkFacts], pdf: Path, pages: list[int], prompt: str) -> ChunkFacts:
     result = agent.run_sync(prompt, deps=Chunk(pdf, pages)).output
+    for item in result.table_results:
+        if item.page not in pages:
+            raise ValueError("Result outside the requested PDF pages")
+        if item.trials is not None and not local_trial_count(item.trials, item.trials_quote, item.evaluation_column):
+            item.trials, item.trials_quote = None, None
     pending = [
         item for item in result.table_results
         if item.page in pages and item.trials is None and not item.trials_quote
@@ -255,55 +271,9 @@ def readable_pdf_chunks(pdf: Path, pages_per_chunk: int = 3):
     if pages_per_chunk < 1:
         raise ValueError("pages_per_chunk must be positive")
 
-    refs = re.compile(
-        r"^[ \t]*(?:references|bibliography)[ \t]*$",
-        re.I | re.M,
-    )
-    appendix = re.compile(
-        r"^[ \t]*appendix(?:[ \t]+[A-Z0-9]+)?[ \t]*$",
-        re.I | re.M,
-    )
-
-    # 用按阅读顺序排列的文字找标题，避免双栏页面把标题和旁边的文字拼在一起。
-    reader = PdfReader(pdf)
-    ordered = [page.extract_text() or "" for page in reader.pages]
-
-    # cuts 只记录需要裁剪或跳过的页，其余页沿用原来的抽取方式。
-    cuts = {}
-    start = None
-
-    for i, text in enumerate(ordered):
-        if start is None:
-            heading = refs.search(text)
-            if heading is None:
-                continue
-            start = (i, heading.start(), heading.end())
-
-        first, left, right = start
-        end = appendix.search(text, right if i == first else 0)
-        if end is None and i > first:
-            end = re.search(r"(?m)^[A-Z] +[A-Z][^\n]{2,75}$", text)
-            # Appendix figures/tables can precede their first lettered heading.
-            if end and not re.search(r"(?m)^\s*\[\d+\] ", text[:end.start()]):
-                end = re.match(r"", text)
-        if end is None:
-            continue
-
-        if first == i:
-            cuts[i] = ordered[i][:left] + "\n" + text[end.start():]
-        else:
-            cuts[first] = ordered[first][:left]
-            for j in range(first + 1, i):
-                cuts[j] = ""
-            cuts[i] = text[end.start():]
-
-        start = None
-
-    if start is not None:
-        first, left, _ = start
-        cuts[first] = ordered[first][:left]
-        for j in range(first + 1, len(ordered)):
-            cuts[j] = ""
+    from .sections import reference_cuts
+    ordered = [page.extract_text() or "" for page in PdfReader(pdf).pages]
+    cuts = reference_cuts(ordered)
 
     with pdfplumber.open(pdf) as doc:
         for offset in range(0, len(doc.pages), pages_per_chunk):
