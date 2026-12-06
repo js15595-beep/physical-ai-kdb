@@ -5,3 +5,4 @@
 * [VLA datasets ontology](ontology/vla-datasets/index.md) - seed terms
 * [Robotics ontology](ontology/robotics/index.md) - seed terms
 * [Reviewed robot evaluations ontology](ontology/pilot-evaluations/index.md) - seed terms
+* [Sauce and ALOHA evaluations ontology](ontology/batch-six-eight/index.md) - seed terms
