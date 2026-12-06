@@ -2,7 +2,7 @@
 import re
 
 REF = re.compile(r"(?im)^[ \t]*(?:references|bibliography)[ \t]*$")
-EXPLICIT = re.compile(r"(?im)^[ \t]*(?:appendices|supplementary (?:material|information)|appendix(?:[ \t]+[a-z0-9]+)?(?:[ \t]*[:\-][ \t]+[^\n]{2,85})?)[ \t]*$")
+EXPLICIT = re.compile(r"(?im)^[ \t]*(?:appendices|supplementary (?:material|information)|appendix(?:[ \t]+[a-z0-9]+|[a-z])?(?:[ \t]*[:\-][ \t]+[^\n]{2,85})?)[ \t]*$")
 LETTER = re.compile(r"(?m)^[ \t]*([A-Z])(\.?)[ \t]+([A-Z][^,\n;@]{1,85})[ \t]*$")
 CITATION = re.compile(r"(?m)^\s*\[\d+\]|\b(?:19|20)\d\d[a-z]?\b|doi:|arXiv:|https?://",re.I)
 TOPIC = re.compile(r"(?i)\b(?:contributions|datasets?|details|experiments?|results|analysis|proofs?|ablations?|evaluation|implementation|examples?|statistics|tasks?|methods?|algorithms?|supplementary|additional)\b")

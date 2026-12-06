@@ -8,6 +8,7 @@ from tempfile import NamedTemporaryFile
 from urllib.parse import quote
 
 import pdfplumber
+from .review_index import ReviewIndex, is_figure
 from .condition_lookup import Terms, explicit, prior_cells
 from .scoped_tables import ScopedTables
 from .grouped import Grouped
@@ -155,6 +156,7 @@ def process_tables(ctx, paper, items, tools, aliases=None, facts=(), pages=()):
     root = ctx.root.parent / "result_reviews" / paper.arxiv_id / paper.sha256
     groups = collect(root, paper, items, facts, cell_key, save, pages)
     with pdfplumber.open(paper.pdf) as doc:
+        review_indexes = {}
         layouts = {}
         grouped = {}
         series_by_page = {}
@@ -172,6 +174,7 @@ def process_tables(ctx, paper, items, tools, aliases=None, facts=(), pages=()):
                 record = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
             conditions = record.get("conditions", {})
             record.update(paper=paper.arxiv_id, sha256=paper.sha256, candidate=item.model_dump(), conditions=conditions)
+            record.pop("review_context", None)
             info = classify(item)
             record.pop("subcolumns", None)
             record["value_details"] = info
@@ -193,6 +196,8 @@ def process_tables(ctx, paper, items, tools, aliases=None, facts=(), pages=()):
             else:
                 record.pop("verified_cell", None)
             try:
+                if is_figure(item.table):
+                    raise Deferred("figure requires task, legend and unit review; do not infer a percentage")
                 if info.get("kind") == "configuration":
                     raise Deferred("configuration or training metadata; exclude from performance results")
                 if info.get("kind") == "paired":
@@ -263,6 +268,10 @@ def process_tables(ctx, paper, items, tools, aliases=None, facts=(), pages=()):
                 record.update(status="stored", reason=None, result_iri=row["iri"])
             except Deferred as exc:
                 record.update(status="deferred", reason=str(exc))
+                if item.page in layouts and info.get("kind") != "configuration":
+                    if item.page not in review_indexes:
+                        review_indexes[item.page] = ReviewIndex(doc.pages[item.page-1])
+                    record["review_context"] = review_indexes[item.page].context(item)
                 print(f"Deferred {item.table}, {item.evaluation_column}: {exc}")
             save(path, record)
     return changed
