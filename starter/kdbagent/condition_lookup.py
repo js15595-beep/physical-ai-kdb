@@ -99,6 +99,10 @@ def explicit(terms, layout, item, groups):
         if len(matches)==1:
             t,iri=matches[0]
             refs["task"]=dict(iri=iri,quote=t,page=item.page)
+    # Repeated labels at different levels cannot establish a unique condition.
+    for field in groups:
+        if len(re.findall(r"\b" + field + r"\s*[:=]", caption, re.I)) > 1:
+            return {}
     return refs
 
 

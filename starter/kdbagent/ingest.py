@@ -90,7 +90,7 @@ class TableResult(BaseModel):
     table: str = Field(description="Printed table identifier, such as Table I.")
     model_row: str = Field(description="Model or variant named by the row header.")
     evaluation_column: str = Field(description="For grouped tables use row group / parent column / leaf column, omitting absent levels. Copy exact printed labels including qualifiers. Never omit the group for repeated rows.")
-    printed_value: str = Field(description="Value in that cell, including its printed unit.")
+    printed_value: str = Field(description="Copy the entire cell verbatim, including units and any mean ± error. Never choose one side of a slash.")
     metric: str = Field(description="Metric measured, using the paper's wording.")
     trials: int | None = Field(
         default=None,
@@ -120,6 +120,9 @@ class ChunkFacts(BaseModel):
             "Return a separate item for each unambiguous model-row and "
             "evaluation-column intersection. Keep each column's own value. "
             "Use the caption to identify the metric and evaluation trial count. "
+            "For repeated subcolumns use the printed legend in order, including the parent, stage and variant. "
+            "Do not flatten multiple configurations or assign cross-model statistics to one model. "
+            "Skip training hyperparameters, parameter counts and architecture flags. "
             "Training demonstrations and evaluation trials are different quantities. "
             "Leave the list empty when there is no supported table result."
         ),
@@ -229,7 +232,7 @@ def per_domain_trials(lines, table):
 def local_trial_count(count, quote, column):
     """A paper-wide budget cannot establish a per-cell trial count."""
     text = " ".join((quote or "").casefold().split())
-    if count <= 0 or re.search(r"\b(?:average|aggregate|overall|mean|total)\b", column, re.I):
+    if count <= 0 or re.search(r"\b(?:avg|average|aggregate|overall|mean|total)\b", column, re.I):
         return False
     if re.search(r"\b(?:total|altogether|combined|across|demonstrations?|training examples?)\b", text):
         return False

@@ -11,6 +11,7 @@ import pdfplumber
 from .condition_lookup import Terms, explicit, prior_cells
 from .scoped_tables import ScopedTables
 from .grouped import Grouped
+from .table_checks import classify, series, norm
 from .measurements import collect, digest
 from kdb_tools.actions.objects import RegisterMedia, UpsertObjects
 from kdb_tools.annotate import highlight
@@ -95,7 +96,14 @@ def grounded_row(ctx, paper, doc, item, conditions, tools, aliases=None, located
         if catalog.groups.get(iri) != {group}:
             raise Deferred(f"unknown or conflicting term for {field}: {iri}")
         terms[field] = iri
-        sources.append(evidence(ref["page"], ref["quote"]))
+        # A verified header can locate an exact task or suite even when the
+        # same word occurs in another table. Never resolve by proximity alone.
+        matches = [at(t, b) for t, b in (located or {}).get("headers", [])
+                   if ref["page"] == item.page and t == ref["quote"]
+                   and field in ("task", "suite")]
+        if len(matches) > 1:
+            raise Deferred("multiple matching condition headers")
+        sources.append(matches[0] if matches else evidence(ref["page"], ref["quote"]))
 
     parent = catalog.parents.get(terms["suite"])
     if terms["suite"]==terms["benchmark"] or (parent and catalog.paths.get(terms["benchmark"]) not in parent):
@@ -117,11 +125,13 @@ def grounded_row(ctx, paper, doc, item, conditions, tools, aliases=None, located
         if key(item.metric) not in {"success rate", "success rates", "success rate (%)"}:
             raise Deferred("unhandled metric")
         value = located["percent_value"] if located and "percent_value" in located else float(item.printed_value.strip().rstrip("%"))
+    if metric == "success rate (%)" and not 0 <= value <= 100:
+        raise Deferred("success percentage outside 0 to 100")
     if located and "trials" not in located:
         raise Deferred("trial count not verified in this table caption")
     if located and "trials" in located:
         item = item.model_copy(update={k:located[k] for k in ("trials","trials_quote")})
-    if item.trials is None or not re.search(rf"(?<!\d){item.trials}(?!\d)", item.trials_quote or ""):
+    if not item.trials or item.trials < 1 or not re.search(rf"(?<!\d){item.trials}(?!\d)", item.trials_quote or ""):
         raise Deferred("unconfirmed trial count")
     trials_ref = at(item.trials_quote, located["trials_bbox"]) if located and "trials_bbox" in located else evidence(item.page, item.trials_quote)
     value_ref = {"page": item.page, "value": (located or {}).get("mean", item.printed_value), "sha256": paper.sha256, "bbox": hits[0]}
@@ -147,6 +157,7 @@ def process_tables(ctx, paper, items, tools, aliases=None, facts=(), pages=()):
     with pdfplumber.open(paper.pdf) as doc:
         layouts = {}
         grouped = {}
+        series_by_page = {}
         catalog = Terms(ctx.root)
         existing = prior_cells(ctx, paper)
         for item in items:
@@ -161,11 +172,19 @@ def process_tables(ctx, paper, items, tools, aliases=None, facts=(), pages=()):
                 record = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
             conditions = record.get("conditions", {})
             record.update(paper=paper.arxiv_id, sha256=paper.sha256, candidate=item.model_dump(), conditions=conditions)
+            info = classify(item)
+            record.pop("subcolumns", None)
+            record["value_details"] = info
             located = None
             if 1 <= item.page <= len(doc.pages):
                 if item.page not in layouts:
                     layouts[item.page] = ScopedTables(doc.pages[item.page-1])
                     grouped[item.page] = Grouped(doc.pages[item.page-1])
+                    series_by_page[item.page] = series(doc.pages[item.page-1])
+                key_parts = (norm(item.table), norm(item.model_row), norm(item.evaluation_column))
+                options = series_by_page[item.page].get(key_parts)
+                if options:
+                    record["subcolumns"] = options
                 group = grouped[item.page]
                 is_grouped = re.sub(r"\s+", "", item.table.casefold()) in group.tables
                 located = group.resolve(item) if is_grouped else layouts[item.page].resolve(item)
@@ -174,6 +193,12 @@ def process_tables(ctx, paper, items, tools, aliases=None, facts=(), pages=()):
             else:
                 record.pop("verified_cell", None)
             try:
+                if info.get("kind") == "configuration":
+                    raise Deferred("configuration or training metadata; exclude from performance results")
+                if info.get("kind") == "paired":
+                    raise Deferred("paired values require explicit variant mapping")
+                if record.get("subcolumns"):
+                    raise Deferred("multiple physical subcolumns; review each condition separately")
                 if located is None and item.page in layouts and is_grouped:
                     raise Deferred("need unique full row group, parent and leaf inside this table")
                 if located is None and item.page in layouts and re.sub(r"\s+", "", item.table.casefold()) in layouts[item.page].grids:
@@ -188,7 +213,10 @@ def process_tables(ctx, paper, items, tools, aliases=None, facts=(), pages=()):
                         iri = ctx.iri_base + "models/" + quote(name.casefold(), safe="")
                         percent = located.get("percent_value")
                         if percent is None and item.printed_value.strip().endswith("%"):
-                            percent = float(item.printed_value.strip()[:-1])
+                            raw = item.printed_value.strip()[:-1]
+                            if not re.fullmatch(r"(?:\d+(?:\.\d+)?|\.\d+)", raw):
+                                raise Deferred("non-scalar percent on replay")
+                            percent = float(raw)
                         old = prior[0]
                         parsed = located.get("measurement")
                         if parsed:

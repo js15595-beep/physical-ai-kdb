@@ -2,6 +2,7 @@
 import re
 from functools import cached_property
 from .measurements import lines, norm, box
+from .table_checks import merge_errors, PAIR
 from kdb_tools.locate import find_quote
 
 def mid(w):
@@ -31,7 +32,7 @@ def number(raw,metric,header,caption):
         return
     v=float(raw.rstrip('%'))
     if name in ('successrate','successrates','successrate(%)','success(%)'):
-        if 0<=v<=100 and 'successrate(%)' in norm(caption) and clean(header) not in ('iou','coverage','fwt'):
+        if 0<=v<=100 and re.search(r'\bsuccess\s+rates?\s*\(\s*%\s*\)',caption,re.I) and clean(header) not in ('iou','coverage','fwt'):
             return 'success rate (%)',v
         return
     for label,aliases in [('IoU',('iou','intersectionoverunion')),('Coverage',('coverage',)),('FWT',('fwt','forwardtransfer'))]:
@@ -69,6 +70,7 @@ class Grouped:
     def tables(self):
         rows=[]
         for line in lines(self.page):
+            line = merge_errors(line)
             if (rows and len(rows[-1])==1 and len(line)>=2
                     and rows[-1][0]['x1']<line[0]['x0']
                     and abs(rows[-1][0]['bottom']-line[0]['bottom'])<4
@@ -89,7 +91,7 @@ class Grouped:
             j=i-1
             while j>=0 and rows[j+1][0]['top']-rows[j][0]['bottom']<20:
                 a=rows[j]
-                if len(a)>=3 and all(re.fullmatch(r'\d+(?:\.\d+)?(?:\u00b1\d+(?:\.\d+)?)?%?',w['text']) for w in a[1:]):
+                if len(a)>=3 and all(re.fullmatch(r'\d+(?:\.\d+)?(?:(?:\u00b1|\+/-)\d+(?:\.\d+)?)?%?',w['text']) for w in a[1:]):
                     data.append(a)
                 elif len(a)==1 and data and abs(mid(a[0])-(mid(data[0][1])+mid(data[0][-1]))/2)<40:
                     data.append(a)
@@ -148,8 +150,11 @@ class Grouped:
         out=dict(orientation='models_in_rows',raw_value=v['text'],bbox=box(self.page,v),
                  model_bbox=box(self.page,a),task_bbox=box(self.page,b[-1]),
                  headers=[(w['text'],box(self.page,w)) for w in b],caption=caption)
-        mean,sep,err=v['text'].partition('\u00b1')
+        mean = v['text']
+        pair = PAIR.fullmatch(mean)
+        sep = pair and pair[2] != "/"
         if sep:
+            mean = pair[1]
             if not re.search(r'\b(?:standard error|standard deviation|mean and std)\b',caption,re.I):
                 return out
             bounds=out['bbox']
@@ -160,6 +165,9 @@ class Grouped:
         parsed=number(mean,item.metric,b[-1]['text'],caption)
         if parsed:
             out['measurement']=parsed
+        # Never infer per-task trials from an aggregate or checkpoint count.
+        if re.search(r"\b(?:avg|average|overall|aggregate|mean|total)\b", item.evaluation_column, re.I):
+            return out
         # A global evaluation count or seed count cannot substitute for trials.
         q=item.trials_quote
         if q and item.trials and item.trials>0 and norm(q) in norm(caption) and re.fullmatch(

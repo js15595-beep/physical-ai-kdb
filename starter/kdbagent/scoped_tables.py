@@ -72,7 +72,7 @@ class ScopedTables:
         # Recover only an explicit per-task success-rate statement in this caption.
         # Aggregate cells and training/global counts have different denominators.
         counts=re.findall(r"successratesareaveragedover(\d+)trials\.",norm(text(caption)))
-        if len(counts)!=1 or re.search(r"average|overall|mean|aggregate",item.evaluation_column,re.I):
+        if len(counts)!=1 or re.search(r"\b(?:avg|average|overall|mean|aggregate|total)\b",item.evaluation_column,re.I):
             return out
         count=int(counts[0])
         q=f"Success rates are averaged over {count} trials."
