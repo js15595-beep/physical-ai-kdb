@@ -32,3 +32,8 @@
 * **SeedOntology** (sun): seeded the review-vla-reconcile ontology, 12 pages written
 * **SeedOntology** (sun): seeded the independent-measurements ontology, 11 pages written
 * **BindTable** (sun): bound https://kdb.aegean.ai/vla/js15595/independent-measurements/classes/measurement to table measurements
+* **SeedOntology** (sun): seeded the review-vla-twentythree ontology, 67 pages written
+* **SeedOntology** (sun): seeded the review-vla-twentythree ontology, 4 pages written
+* **SeedOntology** (sun): seeded the review-dita-columns ontology, 26 pages written
+* **SeedOntology** (sun): seeded the statistical-tests ontology, 11 pages written
+* **BindTable** (sun): bound https://kdb.aegean.ai/vla/js15595/statistical-tests/classes/statistical-test to table statistical_tests

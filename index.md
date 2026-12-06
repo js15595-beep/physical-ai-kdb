@@ -19,3 +19,6 @@
 * [SpatialVLA and GR00T N1 grouped evaluation columns ontology](ontology/review-vla-columns/index.md) - seed terms
 * [SpatialVLA, OpenVLA-OFT and GR00T N1 reconciled results ontology](ontology/review-vla-reconcile/index.md) - seed terms
 * [Independent measurements ontology](ontology/independent-measurements/index.md) - seed terms
+* [Dita, CoT-VLA and NORA evaluations ontology](ontology/review-vla-twentythree/index.md) - seed terms
+* [Dita grouped columns and ablation evaluations ontology](ontology/review-dita-columns/index.md) - seed terms
+* [Statistical comparisons ontology](ontology/statistical-tests/index.md) - seed terms
