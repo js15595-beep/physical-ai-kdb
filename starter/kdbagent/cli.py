@@ -30,6 +30,7 @@ def main(argv: list[str] | None = None) -> int:
     init.add_argument("--team", required=True, help="your team or student id, such as team-7; it goes into every IRI")
     i = sub.add_parser("ingest", help="add one paper to the lake")
     i.add_argument("pdf", type=Path)
+    i.add_argument("--paged", action="store_true", help="extract one page per run and reuse verified-format page outputs on retry")
     i.add_argument("--origin", help="where the PDF came from; default: its arXiv page")
     a = sub.add_parser("ask", help="answer a question from the lake")
     a.add_argument("question")
@@ -81,10 +82,16 @@ def main(argv: list[str] | None = None) -> int:
 
 def _ingest(toml: Path, root: Path, args) -> int:
     cfg = config.load(toml)
-    agent = ingest.make_agent(config.model_from(cfg), root, config.settings_from(cfg))
+    model = config.model_from(cfg)
+    settings = config.settings_from(cfg)
+    if args.paged:
+        agent = ingest.make_page_agent(model, root, args.pdf, settings, cfg.model)
+    else:
+        agent = ingest.make_agent(model, root, settings)
     ctx = KL.open_context(toml, root, model=cfg.model)
     try:
-        done = ingest.ingest(ctx, args.pdf, agent, cfg.context, origin=args.origin)
+        done = ingest.ingest(ctx, args.pdf, agent, cfg.context, origin=args.origin,
+                             **({"pages_per_chunk": 1} if args.paged else {}))
     finally:
         ctx.lake.close()
     print(f"{len(done.facts)} facts, {len(done.rows)} rows written")

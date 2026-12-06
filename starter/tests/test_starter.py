@@ -272,13 +272,19 @@ FACT = {"entity": "OpenVLA", "kind": "model", "sentence": "OpenVLA reaches 53.7%
         "page": 1}
 
 
-def test_ingest_registers_the_paper_and_leaves_the_rows_to_you(ctx, paper):
+def test_ingest_registers_the_paper_and_writes_rows(ctx, paper):
     agent = ingest.make_agent(scripted({"facts": [FACT]})[0])
-    with pytest.raises(NotImplementedError, match="UpsertObjects") as e:
-        ingest.ingest(ctx, paper, agent, context=32768)
-    assert "dry_run" in str(e.value)
+    done = ingest.ingest(ctx, paper, agent, context=32768)
+
+    assert set(done.rows) == {
+        f"papers/{ctx.iri_base}papers/2406.09246",
+        f"models/{ctx.iri_base}models/openvla",
+    }
+    assert not done.checked.errors
+
     row = M.lookup(ctx.lake, M.sha256_of(paper.read_bytes()))
-    assert row["origin"] == "https://arxiv.org/abs/2406.09246" and ctx.store.exists(row["object_key"])
+    assert row["origin"] == "https://arxiv.org/abs/2406.09246"
+    assert ctx.store.exists(row["object_key"])
 
 
 def seed_robotics_terms(ctx):
@@ -346,11 +352,13 @@ def test_ingest_then_the_checks_then_export_and_restore(ctx, paper, initialized,
     ctx.lake = Lake.open(load_config(initialized / "kdb.toml"))  # for the fixture to close
 
 
-def test_kdb_ingest_says_write_rows_is_yours(initialized, paper, monkeypatch, capsys):
-    monkeypatch.setattr(config, "model_from", lambda cfg: scripted({"facts": [FACT]})[0])
-    assert kdb(initialized, "ingest", str(paper)) == 2
-    err = capsys.readouterr().err
-    assert "not written yet" in err and "UpsertObjects" in err
+def test_kdb_ingest_reports_written_rows(initialized, paper, monkeypatch, capsys):
+    monkeypatch.setattr(
+        config, "model_from", lambda cfg: scripted({"facts": [FACT]})[0]
+    )
+
+    assert kdb(initialized, "ingest", str(paper)) == 0
+    assert "2 rows written" in capsys.readouterr().out
 
 
 # --- ask ---
@@ -398,3 +406,96 @@ def test_a_model_run_that_fails_is_a_clear_message(initialized, monkeypatch, cap
     assert kdb(initialized, "ask", "What is OpenVLA?") == 1
     assert capsys.readouterr().err == ("kdb ask: the model run failed: Exceeded maximum retries (1) for output "
                                        "validation\n")
+
+
+def test_ingest_writes_training_relation_and_reuses_openx(ctx, paper):
+    model_quote = "OpenVLA is a robot model."
+    dataset_quote = "The Open X-Embodiment dataset pools several robot datasets."
+    training_quote = "OpenVLA uses OpenX for pretraining."
+
+    pdf = FPDF(unit="pt", format="letter")
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=16)
+    pdf.text(60, 70, "Training Relation Test")
+    pdf.set_font("Helvetica", size=10)
+    for index, line in enumerate([model_quote, dataset_quote, training_quote]):
+        pdf.text(60, 110 + 20 * index, line)
+    pdf.output(str(paper))
+
+    terms = [
+        ("collection", "pooled", dataset_quote),
+        ("roles", "pretraining", training_quote),
+    ]
+    spec = {
+        "domain": "datasets",
+        "base_iri": "https://kdb.aegean.ai/datasets/",
+        "title": "Datasets",
+        "description": "Dataset terms used by this test.",
+        "papers": {"sample": paper.stem},
+        "terms": [
+            {
+                "kind": kind,
+                "slug": slug,
+                "pref_label": slug,
+                "scope": [{
+                    "text": sentence,
+                    "quote": {"paper": "sample", "page": 1, "text": sentence},
+                }],
+            }
+            for kind, slug, sentence in terms
+        ],
+    }
+    report = Report("test", extra={"written": [], "terms": 0, "types": 0})
+    seed_action(ctx, "datasets", spec, report)
+    assert not report.findings, report.findings
+
+    role = "https://kdb.aegean.ai/datasets/roles/pretraining"
+    output = {
+        "facts": [
+            {
+                "kind": "model",
+                "entity": "OpenVLA",
+                "sentence": model_quote,
+                "quote": model_quote,
+                "page": 1,
+            },
+            {
+                "kind": "dataset",
+                "entity": "Open X-Embodiment dataset",
+                "sentence": dataset_quote,
+                "quote": dataset_quote,
+                "page": 1,
+                "collection": [
+                    "https://kdb.aegean.ai/datasets/collection/pooled"
+                ],
+            },
+        ],
+        "trained_on": [
+            {
+                "model": "OpenVLA",
+                "dataset": "OpenX",
+                "role": role,
+                "quote": training_quote,
+                "page": 1,
+            }
+        ],
+    }
+
+    agent = ingest.make_agent(scripted(output)[0])
+    first = ingest.ingest(ctx, paper, agent, context=32768)
+
+    assert not first.checked.errors
+    assert len([path for path in first.rows if path.startswith("trained_on/")]) == 1
+
+    links = ctx.lake.con.execute(
+        "SELECT m.title, d.title, t.role "
+        "FROM trained_on AS t "
+        "JOIN models AS m ON m.iri = t.model "
+        "JOIN datasets AS d ON d.iri = t.dataset"
+    ).fetchall()
+    assert links == [("OpenVLA", "Open X-Embodiment dataset", role)]
+
+    before = ctx.lake.snapshot()
+    second = ingest.ingest(ctx, paper, agent, context=32768)
+    assert second.rows == []
+    assert ctx.lake.snapshot() == before

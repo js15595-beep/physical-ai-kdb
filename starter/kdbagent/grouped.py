@@ -1,0 +1,129 @@
+"""Conservative two-tier table resolver. Never use a value to choose a row."""
+import re
+from functools import cached_property
+from .measurements import lines, norm, box
+from kdb_tools.locate import find_quote
+
+def mid(w):
+    return (w["x0"]+w["x1"])/2
+
+def partition(parents, leaves):
+    # Require a unique contiguous partition with centered spanning labels.
+    states={0:[()]}
+    for p in parents:
+        nxt={}
+        for start,paths in states.items():
+            for end in range(start+1,len(leaves)+1):
+                center=(mid(leaves[start])+mid(leaves[end-1]))/2
+                if abs(center-mid(p)) <= 6:
+                    dest=nxt.setdefault(end,[])
+                    dest.extend(q+(p,)*(end-start) for q in paths[:2])
+        states=nxt
+    hits=states.get(len(leaves),[])
+    return hits[0] if len(hits)==1 else ()
+
+def clean(t):
+    return re.sub(r'\([\u2191\u2193]\)$','',norm(t))
+
+def number(raw,metric,header,caption):
+    name=norm(metric)
+    if not re.fullmatch(r'(?:\d+\.?\d*|\.\d+)%?',raw):
+        return
+    v=float(raw.rstrip('%'))
+    if name in ('successrate','successrates','successrate(%)','success(%)'):
+        if 0<=v<=100 and 'successrate(%)' in norm(caption) and clean(header) not in ('iou','coverage','fwt'):
+            return 'success rate (%)',v
+        return
+    for label,aliases in [('IoU',('iou','intersectionoverunion')),('Coverage',('coverage',)),('FWT',('fwt','forwardtransfer'))]:
+        if name in aliases and clean(header) in aliases and 0<=v<=1 and '%' not in raw+caption:
+            return label,v
+
+class Grouped:
+    def __init__(self,page):
+        self.page=page
+
+    @cached_property
+    def tables(self):
+        rows=lines(self.page)
+        tables={}
+        for i,r in enumerate(rows):
+            m=re.match(r'^table\s*(\d+|[ivxlcdm]+)(?=[:.\s])',' '.join(w['text'] for w in r),re.I)
+            if not m:
+                continue
+            key='table'+m[1].lower()
+            if key in tables:
+                tables[key]=None
+                continue
+            data=[]
+            j=i-1
+            while j>=0 and rows[j+1][0]['top']-rows[j][0]['bottom']<20:
+                a=rows[j]
+                if len(a)>=3 and all(re.fullmatch(r'\d+(?:\.\d+)?(?:\u00b1\d+(?:\.\d+)?)?%?',w['text']) for w in a[1:]):
+                    data.append(a)
+                elif len(a)==1 and data and abs(mid(a[0])-(mid(data[0][1])+mid(data[0][-1]))/2)<40:
+                    data.append(a)
+                else:
+                    break
+                j-=1
+            if not data or j<1:
+                continue
+            leaves=rows[j]
+            k=j-1
+            if len(rows[k])==1 and rows[k][0]['x1']<leaves[0]['x0']:
+                k-=1
+            if k<0 or len(rows[k])<2 or len(rows[k])>=len(leaves) or leaves[0]['top']-rows[k][0]['bottom']>24:
+                continue
+            parents=partition(rows[k],leaves)
+            if not parents:
+                continue
+            hits=[]
+            group=None
+            for a in reversed(data):
+                if len(a)==1:
+                    group=a[0]
+                    continue
+                if len(a)!=len(leaves)+1 or any(abs(mid(h)-mid(v))>6 for h,v in zip(leaves,a[1:])):
+                    hits=[]
+                    break
+                for p,h,v in zip(parents,leaves,a[1:]):
+                    hits.append((a[0],[x for x in (group,p,h) if x],v))
+            if hits:
+                tables[key]=(hits,r)
+        return tables
+
+    def resolve(self,item):
+        table=self.tables.get(norm(item.table))
+        if not table:
+            return
+        hits,cap=table
+        targets=[(a,b,v) for a,b,v in hits if norm(a['text'])==norm(item.model_row)
+                 and clean(item.evaluation_column) in ('/'.join(clean(x['text']) for x in b), ''.join(clean(x['text']) for x in b))]
+        if len(targets)!=1:
+            return
+        a,b,v=targets[0]
+        if norm(v['text'])!=norm(item.printed_value):
+            return
+        caption=' '.join(w['text'] for w in cap)
+        out=dict(orientation='models_in_rows',raw_value=v['text'],bbox=box(self.page,v),
+                 model_bbox=box(self.page,a),task_bbox=box(self.page,b[-1]),
+                 headers=[(w['text'],box(self.page,w)) for w in b],caption=caption)
+        mean,sep,err=v['text'].partition('\u00b1')
+        if sep:
+            if not re.search(r'\b(?:standard error|standard deviation|mean and std)\b',caption,re.I):
+                return out
+            bounds=out['bbox']
+            parts=[z for z in find_quote(self.page,mean) if abs(z[0]-bounds[0])<1 and abs(z[1]-bounds[1])<1]
+            if len(parts)!=1:
+                return out
+            out.update(whole_bbox=bounds,bbox=parts[0],mean=mean)
+        parsed=number(mean,item.metric,b[-1]['text'],caption)
+        if parsed:
+            out['measurement']=parsed
+        # A global evaluation count or seed count cannot substitute for trials.
+        q=item.trials_quote
+        if q and item.trials and item.trials>0 and norm(q) in norm(caption) and re.fullmatch(
+                rf'(?:each task (?:was|is) evaluated (?:over|in)|success rates are averaged over) {item.trials} trials\.',q,re.I):
+            found=find_quote(self.page,q)
+            if len(found)==1 and abs(found[0][1]-box(self.page,cap[0])[1])<3:
+                out.update(trials=item.trials,trials_quote=q,trials_bbox=found[0])
+        return out
