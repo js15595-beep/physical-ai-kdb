@@ -8,6 +8,7 @@ from tempfile import NamedTemporaryFile
 from urllib.parse import quote
 
 import pdfplumber
+from .ranked_results import ranked, protocol
 from .review_index import ReviewIndex, is_figure
 from .condition_lookup import Terms, explicit, prior_cells
 from .scoped_tables import ScopedTables
@@ -112,6 +113,12 @@ def grounded_row(ctx, paper, doc, item, conditions, tools, aliases=None, located
     model = re.sub(r"\s*\(ours\)$", "", item.model_row, flags=re.I).strip()
     model = (aliases or {}).get(model.casefold(), model)
     model_iri = ctx.iri_base + "models/" + quote(model.casefold(), safe="")
+    if located and "protocol_model" in located:
+        canonical = re.sub(r" (fine-tuned|from scratch)$", "", item.model_row, flags=re.I)
+        expected = ctx.iri_base + "models/" + quote(canonical.casefold(), safe="")
+        if located["protocol_model"] != expected or (model != item.model_row and model_iri != expected):
+            raise Deferred("reviewed protocol conflicts with model")
+        model_iri = expected
     if not tools.get_object(model_iri):
         raise Deferred("missing model: " + model)
     measurement = (located or {}).get("measurement")
@@ -191,6 +198,14 @@ def process_tables(ctx, paper, items, tools, aliases=None, facts=(), pages=()):
                 group = grouped[item.page]
                 is_grouped = re.sub(r"\s+", "", item.table.casefold()) in group.tables
                 located = group.resolve(item) if is_grouped else layouts[item.page].resolve(item)
+            ranked_refs = None
+            if not located and item.page in layouts and not ambiguous and not record.get("subcolumns"):
+                page = doc.pages[item.page-1]
+                candidate = ranked(page, item)
+                if candidate:
+                    ranked_refs = protocol(page, item, candidate, catalog, ctx.lake.con)
+                    if ranked_refs:
+                        located = candidate
             if located:
                 record["verified_cell"] = located
             else:
@@ -211,13 +226,22 @@ def process_tables(ctx, paper, items, tools, aliases=None, facts=(), pages=()):
                 if ambiguous:
                     raise Deferred("label shared by multiple candidates; review configuration and physical cell")
                 if located:
+                    if ranked_refs:
+                        if any(conditions[k]["iri"] != v["iri"] for k,v in ranked_refs.items() if k in conditions):
+                            raise Deferred("reviewed conditions conflict with protocol")
+                        conditions = {**ranked_refs, **conditions}
                     prior = existing.get((item.page,tuple(located["bbox"])), [])
                     if prior:
                         name = re.sub(r"\s*\(ours\)$", "", item.model_row, flags=re.I).strip()
                         name = (aliases or {}).get(name.casefold(), name)
                         iri = ctx.iri_base + "models/" + quote(name.casefold(), safe="")
+                        if ranked_refs:
+                            base_name = re.sub(r" (fine-tuned|from scratch)$", "", item.model_row, flags=re.I)
+                            iri = ctx.iri_base + "models/" + quote(base_name.casefold(),safe="")
+                            if iri != located["protocol_model"]:
+                                raise Deferred("conflicting protocol model")
                         percent = located.get("percent_value")
-                        if percent is None and item.printed_value.strip().endswith("%"):
+                        if percent is None and not located.get("measurement") and item.printed_value.strip().endswith("%"):
                             raw = item.printed_value.strip()[:-1]
                             if not re.fullmatch(r"(?:\d+(?:\.\d+)?|\.\d+)", raw):
                                 raise Deferred("non-scalar percent on replay")
@@ -238,7 +262,7 @@ def process_tables(ctx, paper, items, tools, aliases=None, facts=(), pages=()):
                         record.update(status="stored", reason=None, result_iri=old["iri"])
                         save(path, record)
                         continue
-                    suggestions = explicit(catalog, layouts[item.page], item, GROUPS)
+                    suggestions = ranked_refs or explicit(catalog, layouts[item.page], item, GROUPS)
                     record["matched_conditions"] = suggestions
                     if any(conditions[k]["iri"] != v["iri"] for k,v in suggestions.items() if k in conditions):
                         raise Deferred("caption conflicts with reviewed conditions")

@@ -169,10 +169,28 @@ class Grouped:
         if re.search(r"\b(?:avg|average|overall|aggregate|mean|total)\b", item.evaluation_column, re.I):
             return out
         # A global evaluation count or seed count cannot substitute for trials.
-        q=item.trials_quote
-        if q and item.trials and item.trials>0 and norm(q) in norm(caption) and re.fullmatch(
-                rf'(?:each task (?:was|is) evaluated (?:over|in)|success rates are averaged over) {item.trials} trials\.',q,re.I):
-            found=find_quote(self.page,q)
-            if len(found)==1 and abs(found[0][1]-box(self.page,cap[0])[1])<3:
-                out.update(trials=item.trials,trials_quote=q,trials_bbox=found[0])
+        statement = trial_statement(caption, item)
+        if statement:
+            count, q = statement
+            found = find_quote(self.page, q)
+            if len(found) == 1 and abs(found[0][1]-box(self.page,cap[0])[1]) < 3:
+                out.update(trials=count, trials_quote=q, trials_bbox=found[0])
         return out
+
+
+def trial_statement(caption, item):
+    """Recover a complete, unqualified per-task sentence from this caption."""
+    if re.search(r"\b(?:except|excluding|unless|respectively|different numbers|not all)\b", caption, re.I):
+        return
+    if len(re.findall(r"\btrials?\b", caption, re.I)) != 1:
+        return
+    match = re.search(
+        r"(?:^|(?<=[.!?:])\s+)((?:each task (?:was|is) evaluated (?:over|in|for)|"
+        r"success rates are averaged over|we (?:evaluate|evaluated) each task (?:over|in|for)) "
+        r"([1-9]\d*) trials\.)(?=\s|$)", caption, re.I)
+    if not match:
+        return
+    q, n = match[1], int(match[2])
+    if item.trials not in (None, n) or (item.trials_quote and norm(item.trials_quote) != norm(q)):
+        return
+    return n, q
