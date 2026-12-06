@@ -6,3 +6,5 @@
 * [Robotics ontology](ontology/robotics/index.md) - seed terms
 * [Reviewed robot evaluations ontology](ontology/pilot-evaluations/index.md) - seed terms
 * [Sauce and ALOHA evaluations ontology](ontology/batch-six-eight/index.md) - seed terms
+* [RT-2 and cross-embodiment evaluations ontology](ontology/batch-nine-eleven/index.md) - seed terms
+* [RT-2 subskills and training ablations ontology](ontology/rt2-details/index.md) - seed terms

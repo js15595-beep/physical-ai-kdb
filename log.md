@@ -18,3 +18,5 @@
 ## 2026-12-06
 * **SeedOntology** (sun): seeded the pilot-evaluations ontology, 9 pages written
 * **SeedOntology** (sun): seeded the batch-six-eight ontology, 11 pages written
+* **SeedOntology** (sun): seeded the batch-nine-eleven ontology, 33 pages written
+* **SeedOntology** (sun): seeded the rt2-details ontology, 39 pages written
