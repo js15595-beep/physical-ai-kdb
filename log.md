@@ -14,3 +14,6 @@
 * **SeedOntology** (sun): seeded the datasets ontology, 8 pages written
 * **SeedOntology** (sun): seeded the vla-datasets ontology, 8 pages written
 * **SeedOntology** (sun): seeded the robotics ontology, 31 pages written
+
+## 2026-12-06
+* **SeedOntology** (sun): seeded the pilot-evaluations ontology, 9 pages written
