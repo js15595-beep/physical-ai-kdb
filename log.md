@@ -23,3 +23,7 @@
 * **SeedOntology** (sun): seeded the review-twelve-fourteen ontology, 37 pages written
 * **SeedOntology** (sun): seeded the review-extended-evals ontology, 116 pages written
 * **SeedOntology** (sun): seeded the simpler-shift-metrics ontology, 8 pages written
+* **SeedOntology** (sun): seeded the review-vla-fifteen ontology, 61 pages written
+* **SeedOntology** (sun): seeded the review-vla-second ontology, 304 pages written
+* **SeedOntology** (sun): seeded the review-vla-third ontology, 50 pages written
+* **SeedOntology** (sun): seeded the review-vla-platform ontology, 28 pages written

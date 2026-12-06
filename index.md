@@ -11,3 +11,7 @@
 * [SIMPLER and TinyVLA evaluations ontology](ontology/review-twelve-fourteen/index.md) - seed terms
 * [Extended SIMPLER, TinyVLA and RDT evaluations ontology](ontology/review-extended-evals/index.md) - seed terms
 * [SIMPLER policy robustness metrics ontology](ontology/simpler-shift-metrics/index.md) - seed terms
+* [CogACT, TraceVLA and VLA backbone evaluations ontology](ontology/review-vla-fifteen/index.md) - seed terms
+* [CogACT and VLA evaluation conditions ontology](ontology/review-vla-second/index.md) - seed terms
+* [CogACT, TraceVLA and additional VLA measurements ontology](ontology/review-vla-third/index.md) - seed terms
+* [RoboVLMs platform reconciliation ontology](ontology/review-vla-platform/index.md) - seed terms
