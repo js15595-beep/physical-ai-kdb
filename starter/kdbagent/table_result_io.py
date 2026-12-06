@@ -8,7 +8,7 @@ from tempfile import NamedTemporaryFile
 from urllib.parse import quote
 
 import pdfplumber
-from .ranked_results import ranked, protocol
+from .ranked_results import ranked, protocol, flat_libero
 from .review_index import ReviewIndex, is_figure
 from .condition_lookup import Terms, explicit, prior_cells
 from .scoped_tables import ScopedTables
@@ -206,6 +206,10 @@ def process_tables(ctx, paper, items, tools, aliases=None, facts=(), pages=()):
                     ranked_refs = protocol(page, item, candidate, catalog, ctx.lake.con)
                     if ranked_refs:
                         located = candidate
+                if not located and not is_grouped and not layouts[item.page].grids.get(norm(item.table)):
+                    fallback = flat_libero(page, item, catalog, ctx.lake.con)
+                    if fallback:
+                        located, ranked_refs = fallback
             if located:
                 record["verified_cell"] = located
             else:

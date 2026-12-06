@@ -500,6 +500,34 @@ def write_paper_row(ctx: Context, paper: Paper, title: str, version: str | None 
     action.submit(ctx, params, plan)
     return [f"papers/{iri}"]
 
+def _recover_subscript_title(words, title):
+    """Recover a single-symbol heading with a numeric subscript and subtitle."""
+    if len(title) != 1 or not title.isalpha() or not words or words[0]["text"] != title:
+        return title
+    head = words[0]
+    size = head["size"]
+    digits = []
+    for i, word in enumerate(words[1:], 1):
+        if word["text"] == ":":
+            break
+        if not (0.5 * size <= word["size"] <= 0.85 * size
+                and 0 <= word["top"] - head["top"] <= 0.65 * size):
+            return title
+        digits.append(word["text"])
+    else:
+        return title
+    number = "".join(digits)
+    if not re.fullmatch(r"[0-9]+(?:[.][0-9]+)?", number):
+        return title
+    parts = []
+    for word in words[i:]:
+        if not (0.92 * size <= word["size"] <= 1.02 * size
+                and abs(word["top"] - head["top"]) <= 2.6 * size):
+            break
+        parts.append(word["text"])
+    return title + number + ": " + " ".join(parts[1:]) if len(parts) >= 3 else title
+
+
 def read_paper_metadata(pdf: Path) -> tuple[str, str | None]:
     # 在首页上半部分寻找横排标题。我核对的两篇论文都把标题印成了最大的字号。
     with pdfplumber.open(pdf) as doc:
@@ -517,6 +545,8 @@ def read_paper_metadata(pdf: Path) -> tuple[str, str | None]:
             word["text"] for word in candidates
             if round(word["size"], 1) == largest
         )
+
+        title = _recover_subscript_title(candidates, title)
 
     # 只接受跟当前论文编号连在一起的版本，例如 2406.09246v3。
     first_page_text = PdfReader(pdf).pages[0].extract_text() or ""

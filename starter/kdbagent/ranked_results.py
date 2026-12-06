@@ -79,6 +79,10 @@ def protocol(page, item, cell, catalog, con):
         return
     if len(re.findall(r"\btrials?\b",area,re.I)) != 1:
         return
+    return reviewed_suite(item, cell, catalog, con, parent, caption, trials)
+
+
+def reviewed_suite(item, cell, catalog, con, parent, caption, trials):
     bench = catalog.one("benchmarks","LIBERO")
     task = catalog.one("tasks",f"LIBERO / {parent} SR (↑)")
     suite = catalog.one("benchmarks","LIBERO / 3 seeds, 500 trials per suite / "+item.model_row)
@@ -99,3 +103,55 @@ def protocol(page, item, cell, catalog, con):
     cell.update(trials=500,trials_quote=trials,protocol_model=model)
     return dict(task=ref(task,parent),benchmark=ref(bench,caption),
                 embodiment=ref(arm,caption),suite=ref(suite,item.model_row))
+
+
+def flat_libero(page, item, catalog, con):
+    # Require the complete protocol, not just a benchmark name or a score.
+    col = re.fullmatch(r"(Spatial|Object|Goal|Long)\s*\(↑\)", item.evaluation_column)
+    num = re.fullmatch(r"(\d+(?:\.\d+)?)\s*±\s*\d+(?:\.\d+)?%", item.printed_value)
+    trials = "3 seeds with 500 episodes each"
+    if (not col or not num or float(num[1]) > 100 or item.trials not in (None, 500)
+            or item.trials_quote not in (None, "", trials)
+            or not re.fullmatch(r"Table \d+", item.table)
+            or not re.fullmatch(r"(?:average )?success rate", item.metric, re.I)):
+        return
+    def unique(label):
+        return single(find_quote(page, label))
+    caption = "LIBERO benchmark experimental results."
+    anchor = unique(item.table + ".")
+    bench = unique(caption)
+    start = unique("For each task suite (Spatial, Object, Goal, Long), we report the average success")
+    end = unique("rate and standard error across " + trials + ".")
+    row, header = unique(item.model_row), unique(item.evaluation_column)
+    if not all((anchor, bench, start, end, row, header, unique(trials))):
+        return
+    if not (anchor[2] < bench[0] < bench[2] < start[0]
+            and max(abs(b[1]-anchor[1]) for b in (bench,start)) < 2
+            and 0 < anchor[1]-end[1] < 16 and abs(end[0]-anchor[0]) < 4
+            and anchor[3] < row[1] < row[3] < header[1] < anchor[1]+150):
+        return
+    labels = [unique(x+" (↑)") for x in ("Average","Spatial","Object","Goal","Long")]
+    if not all(labels) or any(abs(b[1]-header[1]) > 2 for b in labels):
+        return
+    if any(a[2] >= b[0] for a,b in zip(labels,labels[1:])) or row[2] >= labels[0][0]:
+        return
+    words = [w["text"] for w in page.extract_words()
+             if anchor[3] < page.height-w["bottom"] < header[1]+20]
+    if re.search(r"table|figure|modified|custom|except|real.world|widowx|aloha|ur5|platform|embodiment", " ".join(words), re.I):
+        return
+    raw = single([b for b in find_quote(page,item.printed_value)
+                  if abs(b[1]-row[1]) < 2 and abs(mid(b)-mid(header)) < 4
+                  and all(not (b[0] <= mid(h) <= b[2]) for h in labels if h!=header)])
+    if not raw:
+        return
+    mean = single([b for b in find_quote(page,num[1])
+                   if abs(b[0]-raw[0]) < 1 and abs(b[1]-raw[1]) < 1])
+    if not mean:
+        return
+    cell = dict(model_bbox=row, headers=[(item.evaluation_column,header)], bbox=mean,
+                whole_bbox=raw, raw_value=item.printed_value, mean=num[1],
+                measurement=("success rate (%)",float(num[1])), anchor=anchor)
+    refs = reviewed_suite(item,cell,catalog,con,"LIBERO-"+col[1],caption,trials)
+    if refs:
+        refs["task"]["quote"] = item.evaluation_column
+        return cell, refs
