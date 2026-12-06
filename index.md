@@ -15,3 +15,7 @@
 * [CogACT and VLA evaluation conditions ontology](ontology/review-vla-second/index.md) - seed terms
 * [CogACT, TraceVLA and additional VLA measurements ontology](ontology/review-vla-third/index.md) - seed terms
 * [RoboVLMs platform reconciliation ontology](ontology/review-vla-platform/index.md) - seed terms
+* [SpatialVLA, OpenVLA-OFT and GR00T N1 evaluations ontology](ontology/review-vla-nineteen/index.md) - seed terms
+* [SpatialVLA and GR00T N1 grouped evaluation columns ontology](ontology/review-vla-columns/index.md) - seed terms
+* [SpatialVLA, OpenVLA-OFT and GR00T N1 reconciled results ontology](ontology/review-vla-reconcile/index.md) - seed terms
+* [Independent measurements ontology](ontology/independent-measurements/index.md) - seed terms
