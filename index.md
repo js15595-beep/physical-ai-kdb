@@ -8,3 +8,6 @@
 * [Sauce and ALOHA evaluations ontology](ontology/batch-six-eight/index.md) - seed terms
 * [RT-2 and cross-embodiment evaluations ontology](ontology/batch-nine-eleven/index.md) - seed terms
 * [RT-2 subskills and training ablations ontology](ontology/rt2-details/index.md) - seed terms
+* [SIMPLER and TinyVLA evaluations ontology](ontology/review-twelve-fourteen/index.md) - seed terms
+* [Extended SIMPLER, TinyVLA and RDT evaluations ontology](ontology/review-extended-evals/index.md) - seed terms
+* [SIMPLER policy robustness metrics ontology](ontology/simpler-shift-metrics/index.md) - seed terms

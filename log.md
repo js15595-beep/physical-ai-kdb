@@ -20,3 +20,6 @@
 * **SeedOntology** (sun): seeded the batch-six-eight ontology, 11 pages written
 * **SeedOntology** (sun): seeded the batch-nine-eleven ontology, 33 pages written
 * **SeedOntology** (sun): seeded the rt2-details ontology, 39 pages written
+* **SeedOntology** (sun): seeded the review-twelve-fourteen ontology, 37 pages written
+* **SeedOntology** (sun): seeded the review-extended-evals ontology, 116 pages written
+* **SeedOntology** (sun): seeded the simpler-shift-metrics ontology, 8 pages written
