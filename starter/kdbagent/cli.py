@@ -16,7 +16,7 @@ from kdb_tools.actions import Failed
 from kdb_tools.export import ExportError, export
 from pydantic_ai.exceptions import AgentRunError
 
-from . import ask, ingest
+from . import ask, ingest, qa
 from . import lake as KL
 
 
@@ -44,8 +44,9 @@ def main(argv: list[str] | None = None) -> int:
     root = args.kdb or toml.absolute().parent / "kdb"
     name = "lake init" if args.cmd == "lake" else args.cmd
     try:
-        if args.cmd == "history" or (args.cmd == "ask" and (args.show or args.save)):
-            raise NotImplementedError("the SQLite history, --show and --save")
+        if args.cmd == "history":
+            qa.history(root.resolve())
+            return 0
         if args.cmd == "lake":
             for line in KL.init(toml, root, args.team):
                 print(line)
@@ -59,10 +60,12 @@ def main(argv: list[str] | None = None) -> int:
             guard.check(args.question, cfg.context)
             ctx = KL.open_context(toml, root, model=cfg.model)
             try:
+                snapshot = ctx.lake.snapshot()
                 out = ask.answer(ask.make_agent(config.model_from(cfg), config.settings_from(cfg)), ctx, args.question)
+                qa.finish(ctx, args, out, snapshot)
             finally:
                 ctx.lake.close()
-            print(out.model_dump_json(indent=1))  # yours: print each claim with its paper, page and quote
+
     except NotImplementedError as e:
         print(f"kdb {name}: not written yet: {e}", file=sys.stderr)
         return 2

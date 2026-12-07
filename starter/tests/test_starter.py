@@ -384,9 +384,9 @@ def test_the_ask_agent_sends_back_evidence_that_is_not_on_the_row(ctx, paper):
     assert any("evidence[3]" in str(s) for s in seen) and any("made-up" in str(s) for s in seen)
 
 
-def test_commands_still_to_write_say_so(initialized, capsys):
-    assert kdb(initialized, "history") == 2
-    assert "not written yet" in capsys.readouterr().err
+def test_qa_empty_history(initialized, capsys):
+    assert kdb(initialized, "history") == 0
+    assert "No questions yet" in capsys.readouterr().out
 
 
 def test_a_missing_kdb_toml_says_to_copy_the_example(tmp_path, capsys):
@@ -499,3 +499,25 @@ def test_ingest_writes_training_relation_and_reuses_openx(ctx, paper):
     second = ingest.ingest(ctx, paper, agent, context=32768)
     assert second.rows == []
     assert ctx.lake.snapshot() == before
+def test_qa_flow(ctx, paper, monkeypatch, capsys):
+    from kdbagent import qa
+    from types import SimpleNamespace
+    monkeypatch.setattr(qa.webbrowser, "open", lambda url: True)
+    RegisterMedia().submit(ctx, {"path":"papers/2406.09246.pdf","origin":"https://arxiv.org/abs/2406.09246"})
+    iri = ctx.iri_base+"models/openvla"
+    ev = dict(sha256=M.sha256_of(paper.read_bytes()),page=1,bbox=[72,689.9,268.2,699.9],quote=QUOTE)
+    marked = ctx.root/"annotated"/paper.name
+    assert highlight(paper,marked,[(1,QUOTE,"model",ev["bbox"])])==[True]
+    RegisterMedia().submit(ctx,dict(path="annotated/"+paper.name,origin="highlights by kdb ingest",annotates=ev["sha256"]))
+    UpsertObjects().submit(ctx,dict(class_iri=MODEL,rows=[dict(iri=iri,title="OpenVLA",evidence=[ev])]))
+    args = SimpleNamespace(question="Training?",save=True,show=True)
+    out = ask.Answer(answerable=True,claims=[ask.Claim(text=QUOTE,object=iri,evidence=[0])])
+    qa.finish(ctx,args,out,ctx.lake.snapshot())
+    args.show=False
+    qa.finish(ctx,args,out,ctx.lake.snapshot())
+    qa.finish(ctx,args,ask.Answer(answerable=False),ctx.lake.snapshot())
+    qa.history(ctx.root)
+    assert "Insufficient evidence" in capsys.readouterr().out
+    assert ctx.lake.con.execute("select count(*) from analyses").fetchone()==(1,)
+    assert V.validate(ctx.root,lake=ctx.lake).findings==[]
+    assert G.ground(ctx.root,lake=ctx.lake,store=ctx.store).findings==[]
