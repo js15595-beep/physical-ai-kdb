@@ -109,4 +109,4 @@ The export contains only the latest snapshot. Record the exact Git revision and 
 
 ## Development notes
 
-The agent uses Pydantic AI. Development included AI-assisted coding and preparation of review and backfill scripts. Automated validation checks structure and grounding. Assessing whether each cited passage supports the interpretation still requires reading the evidence.
+The agent uses Pydantic AI. 
