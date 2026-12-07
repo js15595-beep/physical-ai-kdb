@@ -22,3 +22,7 @@
 * [Dita, CoT-VLA and NORA evaluations ontology](ontology/review-vla-twentythree/index.md) - seed terms
 * [Dita grouped columns and ablation evaluations ontology](ontology/review-dita-columns/index.md) - seed terms
 * [Statistical comparisons ontology](ontology/statistical-tests/index.md) - seed terms
+* [Final VLA evaluations ontology](ontology/review-final-round/index.md) - seed terms
+* [Final VLA evaluations ontology](ontology/review-final-columns/index.md) - seed terms
+* [SmolVLA ablations and RoboTwin one results ontology](ontology/review-final-splits/index.md) - seed terms
+* [SmolVLA real-world speed protocols ontology](ontology/review-smolvla-speed/index.md) - seed terms

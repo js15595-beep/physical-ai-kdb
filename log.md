@@ -37,3 +37,11 @@
 * **SeedOntology** (sun): seeded the review-dita-columns ontology, 26 pages written
 * **SeedOntology** (sun): seeded the statistical-tests ontology, 11 pages written
 * **BindTable** (sun): bound https://kdb.aegean.ai/vla/js15595/statistical-tests/classes/statistical-test to table statistical_tests
+* **SeedOntology** (sun): seeded the review-final-round ontology, 83 pages written
+* **SeedOntology** (sun): seeded the review-final-round ontology, 5 pages written
+* **SeedOntology** (sun): seeded the review-final-columns ontology, 47 pages written
+
+## 2026-12-07
+* **SeedOntology** (sun): seeded the review-final-columns ontology, 1 pages written
+* **SeedOntology** (sun): seeded the review-final-splits ontology, 23 pages written
+* **SeedOntology** (sun): seeded the review-smolvla-speed ontology, 5 pages written
