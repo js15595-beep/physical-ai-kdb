@@ -521,3 +521,41 @@ def test_qa_flow(ctx, paper, monkeypatch, capsys):
     assert ctx.lake.con.execute("select count(*) from analyses").fetchone()==(1,)
     assert V.validate(ctx.root,lake=ctx.lake).findings==[]
     assert G.ground(ctx.root,lake=ctx.lake,store=ctx.store).findings==[]
+
+
+def test_incremental_dispute(ctx, paper):
+    from kdbagent import disputes
+    ingest.ingest(ctx, paper, ingest.make_agent(scripted({"facts": [FACT]})[0]), 32768)
+    con = ctx.lake.con
+    original = con.execute("select description,evidence from models").fetchone()
+    second = paper.with_name("2501.00001.pdf")
+    pdf = FPDF(unit="pt", format="letter")
+    pdf.add_page()
+    pdf.set_font("Helvetica", size=10)
+    correction = "OpenVLA reaches 51.2 percent success on LIBERO-Long, correcting 53.7 percent."
+    pdf.text(72, 80, QUOTE)
+    pdf.text(72, 100, correction)
+    pdf.output(str(second))
+    fact = dict(FACT, sentence=correction, quote=correction)
+    output = {"findings": [{"pair": 0, "relation": "supersedes",
+                             "reason": "The second source explicitly corrects the original score."}]}
+    def reviewer():
+        return disputes.make_reviewer(scripted(output)[0], None)
+    done = ingest.ingest(ctx, second, ingest.make_agent(scripted({"facts": [fact]})[0]),
+                         32768, reviewer=reviewer())
+    assert not done.checked.errors, done.checked.errors
+    assert any(x.startswith("contested/") for x in done.rows)
+    model = ctx.iri_base + "models/openvla"
+    assert con.execute("select claim,disputed_by from contested").fetchall() == [
+        (model + "#evidence/0", [model + "#evidence/1"])]
+    import json
+    def decode(v):
+        return json.loads(v) if isinstance(v, str) else v
+    after = con.execute("select description,evidence from models").fetchone()
+    assert after[0] == original[0]
+    assert decode(after[1])[0] == decode(original[1])[0]
+    snapshot = ctx.lake.snapshot()
+    assert disputes.review(ctx, done.paper.sha256, reviewer(), 32768) == []
+    assert ctx.lake.snapshot() == snapshot
+    assert V.validate(ctx.root, lake=ctx.lake).findings == []
+    assert G.ground(ctx.root, lake=ctx.lake, store=ctx.store).findings == []

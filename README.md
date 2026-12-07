@@ -1,8 +1,8 @@
 # Physical AI Knowledge DB
 
-NYU Introduction to AI · Team `js15595` · Submission 1
+NYU Introduction to AI · Team `js15595` · Submissions 1 and 2
 
-This project answers questions about vision-language-action models using structured records and evidence from 30 papers. The command-line agent connects experimental results, training datasets and figure observations to specific PDF pages. When the library does not support an answer, the agent can report insufficient evidence.
+This project answers questions about vision-language-action models using structured records and evidence from 31 papers. The command-line agent connects experimental results, training datasets and figure observations to specific PDF pages. When the library does not support an answer, the agent can report insufficient evidence.
 
 ## Submission materials
 
@@ -12,14 +12,21 @@ This project answers questions about vision-language-action models using structu
 | Knowledge base | [Index](starter/kdb/index.md) · [Ontology](starter/kdb/ontology/) · [Action log](starter/kdb/log.md) |
 | Documents | [Original PDFs](starter/kdb/papers/) · [Annotated copies](starter/kdb/annotated/) |
 | Submission 1 lake | [Google Drive – Submission 1](https://drive.google.com/drive/folders/1EZG36zJk91QvZU7z9LKmmOhMfWQxwIG5?usp=sharing) · Sign in with your NYU account and open `js15595-791`. |
-| Submission 2 lake and findings | Pending incremental update |
-| Uncut demo video | Pending recording and link |
+| Submission 2 lake | `js15595-802` (link pending) |
+| Findings | [Incremental ingestion report](Findings.pdf) |
+| Uncut demo video | 8 min 26 s (link pending) |
 
 The [course guide](COURSE.md) describes the project framework. Use the instructions below to inspect this submission. The setup instructions in the starter guide are for an empty project.
 
+## Submission 2
+
+A single ingestion of [paper 2510.13626](starter/kdb/papers/2510.13626.pdf) increased the collection from 30 to 31 papers. Snapshot **802** passed local restore, validation and grounding with zero reported errors or warnings. The [findings report](Findings.pdf) details two false contradiction flags for NORA and the table entries deferred because their headers could not be verified.
+
+The demo runs on a separate restored copy. It shows a cross-paper answer with highlighted sources, a saved analysis and a refusal when the evidence is insufficient. Saving the analysis changes only the demo copy.
+
 ## Submission 1 scope
 
-Submission 1 uses snapshot **791**. The local export passed hash verification during restore. Both `okf-validate` and `okf-ground` reported zero errors and zero warnings on the restored lake with the LF checkout. The repository includes the seeded PDF pair for the held-out paper (`2510.13626`), so each PDF directory contains 31 files. Only 30 papers have been ingested. The held-out paper is reserved for a single ingestion after Submission 1.
+Submission 1 uses snapshot **791**. The local export passed hash verification during restore. Both `okf-validate` and `okf-ground` reported zero errors and zero warnings on the restored lake with the LF checkout. The repository includes the seeded PDF pair for the held-out paper (`2510.13626`), so each PDF directory contains 31 files. At this checkpoint, 30 papers had been ingested. For the matching checkout, use commit `3f66841`.
 
 | Records | Count |
 | --- | ---: |
@@ -48,7 +55,7 @@ uv run pytest -q
 Download the complete export folder containing `manifest.json`. Replace the example source path with the local path to that folder. Choose a new, empty restore destination outside the checkout. The restore tool verifies the file hashes.
 
 ```powershell
-$export = "G:\Shared drives\Course\js15595-791"
+$export = "G:\Shared drives\Course\js15595-802"
 $restore = Join-Path $env:TEMP ("js15595-" + [guid]::NewGuid())
 uv run okf-restore "$export" "$restore"
 if ($LASTEXITCODE -ne 0) { throw "Restore failed" }

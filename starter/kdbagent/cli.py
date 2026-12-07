@@ -16,7 +16,7 @@ from kdb_tools.actions import Failed
 from kdb_tools.export import ExportError, export
 from pydantic_ai.exceptions import AgentRunError
 
-from . import ask, ingest, qa
+from . import ask, ingest, qa, disputes
 from . import lake as KL
 
 
@@ -95,6 +95,7 @@ def _ingest(toml: Path, root: Path, args) -> int:
     ctx = KL.open_context(toml, root, model=cfg.model)
     try:
         done = ingest.ingest(ctx, args.pdf, agent, cfg.context, origin=args.origin,
+                             reviewer=disputes.make_reviewer(model, settings),
                              **({"pages_per_chunk": 1} if args.paged else {}))
     finally:
         ctx.lake.close()

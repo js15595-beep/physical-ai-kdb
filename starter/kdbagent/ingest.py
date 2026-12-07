@@ -143,6 +143,8 @@ INSTRUCTIONS = (
     "Read the supplied pages of a research paper. Inspect each page for both "
     "entity facts and model-dataset training relationships.\n\n"
 
+    "Include explicit corrections and challenges to earlier model or dataset claims. "
+    "Keep the correction and its scope in a verbatim quote. "
     "For facts: extract named models, datasets, and benchmarks when the paper "
     "makes a substantive claim about them. Skip bibliography entries and "
     "citation titles. An architecture component such as an action head or "
@@ -296,7 +298,7 @@ def readable_pdf_chunks(pdf: Path, pages_per_chunk: int = 3):
                 yield Chunk(pdf, pages), "\n".join(parts)
 
 def ingest(ctx: Context, pdf: Path, agent: Agent[Chunk, ChunkFacts], context: int, pages_per_chunk: int = 3,
-           origin: str | None = None) -> Ingested:
+           origin: str | None = None, *, reviewer=None) -> Ingested:
     paper = register(ctx, pdf, origin)
     facts: list[Fact] = []
     table_items: list[TableResult] = []
@@ -359,6 +361,9 @@ def ingest(ctx: Context, pdf: Path, agent: Agent[Chunk, ChunkFacts], context: in
             rows.append(path)
 
     rows.extend(process_tables(ctx, paper, table_items, tools, aliases, facts, pages_read))
+    if reviewer is not None:
+        from .disputes import review
+        rows.extend(review(ctx, paper.sha256, reviewer, context))
     return Ingested(paper, facts, rows, check(ctx, rows))
 
 
