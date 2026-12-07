@@ -26,3 +26,5 @@
 * [Final VLA evaluations ontology](ontology/review-final-columns/index.md) - seed terms
 * [SmolVLA ablations and RoboTwin one results ontology](ontology/review-final-splits/index.md) - seed terms
 * [SmolVLA real-world speed protocols ontology](ontology/review-smolvla-speed/index.md) - seed terms
+* [Octo fine-tuning and WidowX experiments ontology](ontology/octo-table-review/index.md) - seed terms
+* [OpenVLA detailed evaluation protocols ontology](ontology/openvla-tables-review/index.md) - seed terms

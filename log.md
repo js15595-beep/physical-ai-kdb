@@ -45,3 +45,5 @@
 * **SeedOntology** (sun): seeded the review-final-columns ontology, 1 pages written
 * **SeedOntology** (sun): seeded the review-final-splits ontology, 23 pages written
 * **SeedOntology** (sun): seeded the review-smolvla-speed ontology, 5 pages written
+* **SeedOntology** (sun): seeded the octo-table-review ontology, 38 pages written
+* **SeedOntology** (sun): seeded the openvla-tables-review ontology, 112 pages written
