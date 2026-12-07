@@ -321,7 +321,7 @@ def ingest(ctx: Context, pdf: Path, agent: Agent[Chunk, ChunkFacts], context: in
         table_items.extend(result.table_results)
         training_facts.extend(result.trained_on)
 
-    # 先处理全部页面的实体，让后面的关系能找到模型和数据集。
+    # Process entities across all pages before resolving model and dataset links.
     tools = KdbTools(ctx.root, ctx=ctx)
 
     def verified(fact):
@@ -409,7 +409,7 @@ def write_entity_fact(
     iri = f"{ctx.iri_base}{table}/{slug}"
     existing = tools.get_object(iri)
 
-    # 新建数据集时，至少要有一种得到引文支持的采集方式。
+    # Require a cited collection method for each new dataset.
     if fact.kind == "dataset" and existing is None and not fact.collection:
         print(f"暂缓新建数据集 {name}：第 {fact.page} 页的事实未提供采集方式。")
         return None
@@ -448,7 +448,7 @@ def write_entity_fact(
         if methods != old_methods:
             row["collection"] = methods
 
-    # 只剩主键，表示证据和采集方式都没有变化。
+    # A key-only update leaves evidence and collection methods unchanged.
     if len(row) == 1:
         return None
 
@@ -529,7 +529,7 @@ def _recover_subscript_title(words, title):
 
 
 def read_paper_metadata(pdf: Path) -> tuple[str, str | None]:
-    # 在首页上半部分寻找横排标题。我核对的两篇论文都把标题印成了最大的字号。
+    # Look for a horizontal title in the upper half of page one using the largest font.
     with pdfplumber.open(pdf) as doc:
         page = doc.pages[0]
         words = page.extract_words(extra_attrs=["size"], x_tolerance=2)
@@ -548,7 +548,7 @@ def read_paper_metadata(pdf: Path) -> tuple[str, str | None]:
 
         title = _recover_subscript_title(candidates, title)
 
-    # 只接受跟当前论文编号连在一起的版本，例如 2406.09246v3。
+    # Accept only versions attached to the current paper ID, such as 2406.09246v3.
     first_page_text = PdfReader(pdf).pages[0].extract_text() or ""
     pattern = rf"arXiv:\s*{re.escape(pdf.stem)}(v\d+)\b"
     match = re.search(pattern, first_page_text, flags=re.IGNORECASE)
@@ -586,7 +586,7 @@ def write_training_fact(
         "bbox": match.boxes[0],
     }
 
-    # 同一个模型、数据集和训练角色对应同一条关系。
+    # Identify each training relationship by model, dataset, and role.
     key = "/".join(quote(part, safe="") for part in (
         model_iri, dataset_iri, fact.role
     ))
