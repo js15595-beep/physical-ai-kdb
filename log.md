@@ -47,3 +47,6 @@
 * **SeedOntology** (sun): seeded the review-smolvla-speed ontology, 5 pages written
 * **SeedOntology** (sun): seeded the octo-table-review ontology, 38 pages written
 * **SeedOntology** (sun): seeded the openvla-tables-review ontology, 112 pages written
+* **SeedOntology** (sun): seeded the training-scope ontology, 4 pages written
+* **SeedOntology** (sun): seeded the figure-observations ontology, 9 pages written
+* **BindTable** (sun): bound https://kdb.aegean.ai/vla/js15595/figure-observations/classes/figure-observation to table figure_observations

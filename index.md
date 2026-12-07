@@ -28,3 +28,5 @@
 * [SmolVLA real-world speed protocols ontology](ontology/review-smolvla-speed/index.md) - seed terms
 * [Octo fine-tuning and WidowX experiments ontology](ontology/octo-table-review/index.md) - seed terms
 * [OpenVLA detailed evaluation protocols ontology](ontology/openvla-tables-review/index.md) - seed terms
+* [Scoped training protocols ontology](ontology/training-scope/index.md) - seed terms
+* [Figure labels and reported aggregates ontology](ontology/figure-observations/index.md) - seed terms
