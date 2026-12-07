@@ -12,9 +12,9 @@ This project answers questions about vision-language-action models using structu
 | Knowledge base | [Index](starter/kdb/index.md) · [Ontology](starter/kdb/ontology/) · [Action log](starter/kdb/log.md) |
 | Documents | [Original PDFs](starter/kdb/papers/) · [Annotated copies](starter/kdb/annotated/) |
 | Submission 1 lake | [Google Drive – Submission 1](https://drive.google.com/drive/folders/1EZG36zJk91QvZU7z9LKmmOhMfWQxwIG5?usp=sharing) · Sign in with your NYU account and open `js15595-791`. |
-| Submission 2 lake | `js15595-802` (link pending) |
+| Submission 2 lake | [Google Drive - Submission 2](https://drive.google.com/drive/folders/1jleYU5Ns1nclYacxvKHoI3e32GJwgyX1?usp=sharing) · Open `js15595-802`. |
 | Findings | [Incremental ingestion report](Findings.pdf) |
-| Uncut demo video | 8 min 26 s (link pending) |
+| Uncut demo video | [Google Drive - Demo Video](https://drive.google.com/drive/folders/1J9Yaniic5UoJss9F3IvTSYHy52YftXzg?usp=sharing) · 8 min 26 s |
 
 The [course guide](COURSE.md) describes the project framework. Use the instructions below to inspect this submission. The setup instructions in the starter guide are for an empty project.
 
