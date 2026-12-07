@@ -40,7 +40,7 @@ def training(con, name):
     return [m for m in matches if m["exact"]] or matches
 
 
-def ranked(con, terms, offset=0, *, scoped=False):
+def ranked(con, terms, offset=0, *, scoped=False, all_hits=False):
     words = set(norm(" ".join(terms)).split())
     if not words:
         return []
@@ -67,5 +67,7 @@ def ranked(con, terms, offset=0, *, scoped=False):
                         score += 10
             hits.append((score, table, row["iri"], dict(table=table, matched=sorted(common), row=row)))
     hits.sort(key=lambda h: (-h[0], h[1], h[2]))
+    if all_hits:
+        return [h[-1] for h in hits]
     start = max(offset, 0)
     return [h[-1] for h in hits[start:start+(80 if scoped else 12)]]

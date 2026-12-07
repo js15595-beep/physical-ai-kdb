@@ -16,7 +16,10 @@ def labels(text):
 
 def accepts(limit, row, entries):
     paper, label = limit
-    if paper and any(e.get("sha256") != paper for e in entries):
+    if isinstance(paper, frozenset):
+        if not entries or any(e.get("sha256") not in paper for e in entries):
+            return False
+    elif paper and any(e.get("sha256") != paper for e in entries):
         return False
     if label:
         title = labels(row.get("title") or "")
@@ -38,7 +41,16 @@ def prepare(con, question):
     candidates = [sha for _,pid,sha in papers if pid in ids or
                   (not ids and names[sha] and (" "+names[sha]+" paper " in q
                    or " paper "+names[sha]+" " in q))]
+    if not ids and " paper " not in q:
+        named = [sha for sha, name in names.items()
+                 if len(name) >= 3 and f" {name} " in q]
+        if len(named) >= 2:
+            candidates = named
     paper = candidates[0] if len(candidates)==1 and len(ids)<=1 else None
+    if len(ids) >= 2 or len(candidates) >= 2:
+        from .qa_batch import compare
+        limit = (frozenset(candidates), label)
+        return limit, compare(con, question, papers, limit)
     limit = (paper,label)
     data = []
     if re.search(r"\b(?:trained|pretrain\w*|fine tuning|training datasets?)\b|训练|微调",q):

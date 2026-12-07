@@ -46,9 +46,9 @@ def show(root, refs, papers):
     webbrowser.open(file.as_uri())
 
 
-def finish(ctx, args, out, snapshot):
+def finish(ctx, args, out, snapshot, *, tools=None):
     root = ctx.root.resolve()
-    tools = KdbTools(root,ctx=ctx)
+    tools = tools or KdbTools(root,ctx=ctx)
     papers = dict(ctx.lake.con.execute('select media,arxiv_id from papers').fetchall())
     lines, refs, sources = [], [], []
     if not out.answerable:

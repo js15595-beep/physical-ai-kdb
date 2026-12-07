@@ -61,8 +61,9 @@ def main(argv: list[str] | None = None) -> int:
             ctx = KL.open_context(toml, root, model=cfg.model)
             try:
                 snapshot = ctx.lake.snapshot()
-                out = ask.answer(ask.make_agent(config.model_from(cfg), config.settings_from(cfg)), ctx, args.question)
-                qa.finish(ctx, args, out, snapshot)
+                tools = ask.QuestionTools(root, ctx=ctx)
+                out = ask.answer(ask.make_agent(config.model_from(cfg), config.settings_from(cfg)), ctx, args.question, tools=tools)
+                qa.finish(ctx, args, out, snapshot, tools=tools)
             finally:
                 ctx.lake.close()
 
