@@ -109,4 +109,4 @@ The export contains only the latest snapshot. Record the exact Git revision and 
 
 ## Development notes
 
-The agent uses Pydantic AI. 
+The agent uses Pydantic AI. Development included AI-assisted coding and preparation of review and backfill scripts.
